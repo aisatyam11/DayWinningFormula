@@ -11,11 +11,28 @@ An instant-access, local-first **Desktop Quick-Note, Daily Task & Focus Valley T
 - **Notes & Draw:** Switchable notepad styles (`Paper`, `Lined`, `Sticky`, `Dark Ink`), embedded **Excalidraw** sketchpad, and **Ikigai** compass.
 - **100% Local-First:** Auto-saves atomically to `%APPDATA%/daywinningformula/daywinningformula-db.json` (zero cloud latency; Notion sync ready in Settings).
 
-## Quick Start
+## Use It On Your Computer
+
+You need [Node.js](https://nodejs.org/) (which includes npm) installed first.
+
+Clone the project, install its dependencies, and start the app:
+
 ```bash
+git clone https://github.com/aisatyam11/DayWinningFormula.git
+cd DayWinningFormula
 npm install
-npm run build
 npm start
+```
+
+No Git? On the GitHub page, click **Code -> Download ZIP**, unzip it, open a terminal in that folder, then run `npm install` and `npm start`.
+
+Your tasks and notes stay on your own computer. They are saved locally and are not uploaded anywhere by default.
+
+Want to change it? Edit the code, then verify your change:
+
+```bash
+npm run build
+npm test
 ```
 
 ### Browser Preview (Chrome)
