@@ -11,12 +11,15 @@ import {
   Sun,
   Timer,
 } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 import { FocusView, type FocusPreset } from './components/FocusView';
 import { NotchView } from './components/NotchView';
 import { NotesDrawView } from './components/NotesDrawView';
 import { ScheduleView } from './components/ScheduleView';
 import { SettingsModal } from './components/SettingsModal';
 import { TodayView } from './components/TodayView';
+import { WebLandingShell } from './components/WebLandingShell';
+import valleyBg from './assets/valley-bg.jpg';
 import { broadcastNotchStatus, loadDatabase, saveDatabase, todayISO } from './lib/storage';
 import type {
   AppSettings,
@@ -51,8 +54,10 @@ const MainApp: React.FC = () => {
   const [timerSeconds, setTimerSeconds] = useState<number>(50 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
   const [sparks, setSparks] = useState(0);
+  const [totalFocusMinutes, setTotalFocusMinutes] = useState(0);
 
   const saveTimeoutRef = useRef<number | null>(null);
+  const timerEndAtRef = useRef<number | null>(null);
 
   useEffect(() => {
     void loadDatabase().then((loaded) => setDb(loaded));
@@ -84,23 +89,43 @@ const MainApp: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showSettings]);
 
-  // Focus timer tick
+  // Wall-clock accurate focus timer tick (prevents Chromium background throttling drift)
   useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setTimerSeconds((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          setSparks((s) => s + 10);
-          const breakMins = presetMinutes === 25 ? 5 : presetMinutes === 50 ? 10 : 15;
-          const nextIsBreak = !isBreak;
-          setIsBreak(nextIsBreak);
-          return (nextIsBreak ? breakMins : presetMinutes) * 60;
+    if (!timerRunning) {
+      timerEndAtRef.current = null;
+      return;
+    }
+
+    timerEndAtRef.current = Date.now() + timerSeconds * 1000;
+
+    const syncRemaining = () => {
+      if (timerEndAtRef.current === null) return;
+      const remaining = Math.max(0, Math.ceil((timerEndAtRef.current - Date.now()) / 1000));
+      if (remaining <= 0) {
+        timerEndAtRef.current = null;
+        setTimerRunning(false);
+        setSparks((s) => s + 10);
+        if (!isBreak) {
+          setTotalFocusMinutes((m) => m + presetMinutes);
         }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
+        const breakMins = presetMinutes === 25 ? 5 : presetMinutes === 50 ? 10 : presetMinutes === 90 ? 15 : 20;
+        const nextIsBreak = !isBreak;
+        setIsBreak(nextIsBreak);
+        setTimerSeconds((nextIsBreak ? breakMins : presetMinutes) * 60);
+      } else {
+        setTimerSeconds(remaining);
+      }
+    };
+
+    const id = window.setInterval(syncRemaining, 500);
+    const onVisibility = () => {
+      if (!document.hidden) syncRemaining();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [timerRunning, isBreak, presetMinutes]);
 
   const notchStatus: NotchStatus = useMemo(() => {
@@ -176,6 +201,26 @@ const MainApp: React.FC = () => {
     persist({ ...db, tasks: db.tasks.filter((t) => t.id !== id) });
   };
 
+  const handleUpdateTask = (id: string, patch: Partial<TaskItem>) => {
+    const now = new Date().toISOString();
+    persist({
+      ...db,
+      tasks: db.tasks.map((t) =>
+        t.id === id ? { ...t, ...patch, updatedAt: now } : t,
+      ),
+    });
+  };
+
+  const handleMoveTaskDate = (id: string, nextDate: string) => {
+    const now = new Date().toISOString();
+    persist({
+      ...db,
+      tasks: db.tasks.map((t) =>
+        t.id === id ? { ...t, date: nextDate, updatedAt: now } : t,
+      ),
+    });
+  };
+
   const handleMoveYesterdayToToday = () => {
     const today = todayISO();
     const yesterday = todayISO(-1);
@@ -219,7 +264,7 @@ const MainApp: React.FC = () => {
 
   const handleToggleBreak = () => {
     const nextBreak = !isBreak;
-    const breakMins = presetMinutes === 25 ? 5 : presetMinutes === 50 ? 10 : 15;
+    const breakMins = presetMinutes === 25 ? 5 : presetMinutes === 50 ? 10 : presetMinutes === 90 ? 15 : 20;
     setIsBreak(nextBreak);
     setTimerRunning(false);
     setTimerSeconds((nextBreak ? breakMins : presetMinutes) * 60);
@@ -269,51 +314,33 @@ const MainApp: React.FC = () => {
   const themeClass = db.settings.theme === 'dark' ? 'theme-dark' : '';
   const activeTaskTitle = db.tasks.find((t) => t.id === activeTimerTaskId)?.title;
 
-  return (
-    <div
-      className={themeClass}
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: isElectron ? 'stretch' : 'flex-start',
-        padding: isElectron ? 0 : '12px 16px 20px',
-        background: isElectron
-          ? 'transparent'
-          : db.settings.theme === 'dark'
-            ? '#09090b'
-            : '#f3efe6',
-      }}
-    >
-      {!isElectron && (
-        <div style={{ marginBottom: 10, height: 52 }}>
-          <NotchView
-            fallbackStatus={notchStatus}
-            onWebClick={() => setWebCollapsed((c) => !c)}
-          />
-        </div>
-      )}
-
+  const appWindow = (
+    <>
       {!webCollapsed && (
         <div
           className="app-shell"
-          style={
-            isElectron
+          style={{
+            backgroundImage: `url(${valleyBg})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            ...(isElectron
               ? undefined
               : {
                   width: '100%',
-                  maxWidth: expanded ? 880 : 460,
-                  height: expanded ? 'calc(100vh - 88px)' : 540,
+                  maxWidth: expanded ? 880 : 480,
+                  height: expanded ? 'calc(100vh - 140px)' : 540,
+                  minHeight: 460,
                   transition: 'max-width 200ms ease, height 200ms ease',
-                }
-          }
+                }),
+          }}
         >
+          <div className="app-shell-backdrop" />
           {/* Header */}
           <header
             className="drag-region"
             style={{
+              position: 'relative',
+              zIndex: 1,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -462,17 +489,20 @@ const MainApp: React.FC = () => {
           </header>
 
           {/* Main Content */}
-          <main style={{ flex: 1, padding: 13, minHeight: 0, overflow: 'hidden' }}>
+          <main style={{ position: 'relative', zIndex: 1, flex: 1, padding: 13, minHeight: 0, overflow: 'hidden' }}>
             {activeTab === 'today' && (
               <TodayView
                 tasks={db.tasks}
                 onAddTask={handleAddTask}
+                onUpdateTask={handleUpdateTask}
                 onToggleTask={handleToggleTask}
                 onDeleteTask={handleDeleteTask}
                 onMoveYesterdayToToday={handleMoveYesterdayToToday}
                 activeTimerTaskId={activeTimerTaskId}
                 timerSeconds={timerSeconds}
                 timerRunning={timerRunning}
+                isBreak={isBreak}
+                totalFocusMinutes={totalFocusMinutes}
                 onToggleFocusTimer={handleToggleFocusTimer}
                 onResetFocusTimer={handleResetFocusTimer}
                 onOpenFocusTab={() => setActiveTab('focus')}
@@ -486,6 +516,7 @@ const MainApp: React.FC = () => {
                 timerRunning={timerRunning}
                 isBreak={isBreak}
                 sparks={sparks}
+                totalFocusMinutes={totalFocusMinutes}
                 streak={db.habits[0]?.streak ?? 1}
                 activeTaskTitle={activeTaskTitle}
                 onSelectPreset={handleSelectPreset}
@@ -500,7 +531,10 @@ const MainApp: React.FC = () => {
                 tasks={db.tasks}
                 expanded={expanded}
                 onAddTask={handleAddTask}
+                onUpdateTask={handleUpdateTask}
                 onToggleTask={handleToggleTask}
+                onDeleteTask={handleDeleteTask}
+                onMoveTaskDate={handleMoveTaskDate}
               />
             )}
 
@@ -527,6 +561,41 @@ const MainApp: React.FC = () => {
           onClose={() => setShowSettings(false)}
         />
       )}
-    </div>
+    </>
+  );
+
+  if (isElectron) {
+    return (
+      <div
+        className={themeClass}
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'stretch',
+          padding: 0,
+          background: 'transparent',
+        }}
+      >
+        {appWindow}
+      </div>
+    );
+  }
+
+  return (
+    <WebLandingShell
+      isDark={db.settings.theme === 'dark'}
+      notch={
+        <NotchView
+          fallbackStatus={notchStatus}
+          onWebClick={() => setWebCollapsed((c) => !c)}
+        />
+      }
+    >
+      {appWindow}
+      <Analytics />
+    </WebLandingShell>
   );
 };

@@ -1,8 +1,98 @@
-import React, { useCallback, useState } from 'react';
+import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Excalidraw } from '@excalidraw/excalidraw';
-import { Compass, FileText, Mic, MicOff, PenTool, Plus, Trash2 } from 'lucide-react';
+import { Compass, Eraser, FileText, Mic, MicOff, PenTool, Plus, Trash2 } from 'lucide-react';
 import { useVoiceCapture } from '../lib/voice';
 import type { IkigaiCompass, NotePage, NoteStyle, SketchData } from '../types';
+
+class DrawErrorBoundary extends Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+const FallbackCanvas: React.FC = () => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+
+  const getPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', background: '#fffdf7' }}>
+      <canvas
+        ref={canvasRef}
+        width={820}
+        height={460}
+        onPointerDown={(e) => {
+          const ctx = e.currentTarget.getContext('2d');
+          if (!ctx) return;
+          drawingRef.current = true;
+          const p = getPos(e);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2.5;
+          ctx.lineCap = 'round';
+        }}
+        onPointerMove={(e) => {
+          if (!drawingRef.current) return;
+          const ctx = e.currentTarget.getContext('2d');
+          if (!ctx) return;
+          const p = getPos(e);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+        }}
+        onPointerUp={() => {
+          drawingRef.current = false;
+        }}
+        style={{ width: '100%', height: '100%', cursor: 'crosshair', touchAction: 'none' }}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          const c = canvasRef.current;
+          const ctx = c?.getContext('2d');
+          if (c && ctx) ctx.clearRect(0, 0, c.width, c.height);
+        }}
+        style={{
+          position: 'absolute',
+          top: 8,
+          right: 8,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          padding: '4px 9px',
+          borderRadius: 8,
+          border: '1px solid rgba(24,24,27,0.15)',
+          background: '#fff',
+          color: '#18181b',
+          fontSize: 11.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        <Eraser size={12} /> Clear
+      </button>
+    </div>
+  );
+};
 
 interface NotesDrawViewProps {
   notes: NotePage[];
@@ -34,6 +124,33 @@ export const NotesDrawView: React.FC<NotesDrawViewProps> = ({
 }) => {
   const [mode, setMode] = useState<'notes' | 'draw' | 'ikigai'>('notes');
   const [activeNoteId, setActiveNoteId] = useState<string>(() => notes[0]?.id ?? '');
+  const prevNoteCountRef = useRef(notes.length);
+  const sketchSaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (notes.length > prevNoteCountRef.current && notes[0]) {
+      setActiveNoteId(notes[0].id);
+    }
+    prevNoteCountRef.current = notes.length;
+  }, [notes]);
+
+  const initialSketchData = useMemo(
+    () => ({ elements: (sketch.elements ?? []) as never[] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const handleSketchChange = useCallback(
+    (elements: readonly unknown[]) => {
+      if (sketchSaveTimerRef.current) {
+        window.clearTimeout(sketchSaveTimerRef.current);
+      }
+      sketchSaveTimerRef.current = window.setTimeout(() => {
+        onSaveSketch(elements);
+      }, 280);
+    },
+    [onSaveSketch],
+  );
 
   const activeNote = notes.find((n) => n.id === activeNoteId) ?? notes[0];
 
@@ -261,6 +378,8 @@ export const NotesDrawView: React.FC<NotesDrawViewProps> = ({
                 className="font-hand"
                 style={{
                   flex: 1,
+                  minHeight: 0,
+                  overflowY: 'auto',
                   resize: 'none',
                   border: 'none',
                   outline: 'none',
@@ -279,18 +398,19 @@ export const NotesDrawView: React.FC<NotesDrawViewProps> = ({
         <div
           style={{
             flex: 1,
-            minHeight: 320,
+            minHeight: 300,
             borderRadius: 14,
             overflow: 'hidden',
             border: '1px solid var(--border-soft)',
+            position: 'relative',
           }}
         >
-          <Excalidraw
-            initialData={{
-              elements: (sketch.elements ?? []) as never[],
-            }}
-            onChange={(elements) => onSaveSketch(elements)}
-          />
+          <DrawErrorBoundary fallback={<FallbackCanvas />}>
+            <Excalidraw
+              initialData={initialSketchData}
+              onChange={(elements) => handleSketchChange(elements)}
+            />
+          </DrawErrorBoundary>
         </div>
       )}
 
@@ -301,6 +421,8 @@ export const NotesDrawView: React.FC<NotesDrawViewProps> = ({
             gridTemplateColumns: '1fr 1fr',
             gap: 10,
             flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
             alignContent: 'start',
           }}
         >
@@ -328,7 +450,12 @@ export const NotesDrawView: React.FC<NotesDrawViewProps> = ({
               <textarea
                 rows={3}
                 value={ikigai[q.key]}
-                onChange={(e) => onUpdateIkigai({ [q.key]: e.target.value })}
+                onChange={(e) => {
+                  const el = e.currentTarget;
+                  el.style.height = 'auto';
+                  el.style.height = `${Math.max(66, el.scrollHeight)}px`;
+                  onUpdateIkigai({ [q.key]: e.target.value });
+                }}
                 className="font-hand"
                 style={{
                   resize: 'none',
@@ -337,6 +464,8 @@ export const NotesDrawView: React.FC<NotesDrawViewProps> = ({
                   background: 'transparent',
                   color: 'var(--text-main)',
                   fontSize: 13,
+                  lineHeight: 1.45,
+                  overflow: 'hidden',
                 }}
               />
             </div>

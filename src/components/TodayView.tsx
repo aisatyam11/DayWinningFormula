@@ -1,29 +1,36 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Calendar,
   Check,
   Clock,
   Flame,
   Pause,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
   Timer,
   Trash2,
+  X,
 } from 'lucide-react';
 import valleyBg from '../assets/valley-bg.jpg';
 import { formatTimeDisplay, todayISO } from '../lib/storage';
 import type { TaskItem, TaskPriority } from '../types';
+import { ClockTimePicker } from './ClockTimePicker';
 
 interface TodayViewProps {
   tasks: TaskItem[];
   onAddTask: (title: string, priority: TaskPriority, time?: string, date?: string) => void;
+  onUpdateTask: (id: string, patch: Partial<TaskItem>) => void;
   onToggleTask: (id: string) => void;
   onDeleteTask: (id: string) => void;
   onMoveYesterdayToToday: () => void;
   activeTimerTaskId: string | null;
   timerSeconds: number;
   timerRunning: boolean;
+  isBreak: boolean;
+  totalFocusMinutes: number;
   onToggleFocusTimer: (task?: TaskItem) => void;
   onResetFocusTimer: () => void;
   onOpenFocusTab: () => void;
@@ -38,12 +45,15 @@ const PRIORITY_BADGE: Record<TaskPriority, { label: string; bg: string; color: s
 export const TodayView: React.FC<TodayViewProps> = ({
   tasks,
   onAddTask,
+  onUpdateTask,
   onToggleTask,
   onDeleteTask,
   onMoveYesterdayToToday,
   activeTimerTaskId,
   timerSeconds,
   timerRunning,
+  isBreak,
+  totalFocusMinutes,
   onToggleFocusTimer,
   onResetFocusTimer,
   onOpenFocusTab,
@@ -51,9 +61,45 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [time, setTime] = useState('');
+  const [taskDate, setTaskDate] = useState<string>(() => todayISO());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPriority, setEditPriority] = useState<TaskPriority>('high');
+  const [editTime, setEditTime] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const startEdit = (task: TaskItem) => {
+    setEditingId(task.id);
+    setEditTitle(task.title);
+    setEditPriority(task.priority);
+    setEditTime(task.time ?? '');
+    setEditDate(task.date);
+  };
+
+  const saveEdit = () => {
+    if (!editingId) return;
+    const trimmed = editTitle.trim();
+    if (!trimmed) return;
+    onUpdateTask(editingId, {
+      title: trimmed,
+      priority: editPriority,
+      time: editTime || undefined,
+      date: editDate || today,
+    });
+    setEditingId(null);
+  };
 
   const today = todayISO();
   const yesterday = todayISO(-1);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [title]);
 
   const todayTasks = tasks
     .filter((t) => t.date === today)
@@ -70,13 +116,30 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const mins = Math.floor(timerSeconds / 60);
   const secs = timerSeconds % 60;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitTask = () => {
     const trimmed = title.trim();
     if (!trimmed) return;
-    onAddTask(trimmed, priority, time || undefined, today);
+    const chosenDate = taskDate || today;
+    onAddTask(trimmed, priority, time || undefined, chosenDate);
     setTitle('');
     setTime('');
+    if (chosenDate !== today) {
+      const label = new Date(`${chosenDate}T00:00:00`).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      });
+      setNotice(`Added to ${label}`);
+      window.setTimeout(() => setNotice(null), 2400);
+    }
+    setTaskDate(today);
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitTask();
   };
 
   return (
@@ -182,19 +245,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 6,
+          gap: 7,
           padding: '8px 11px',
           borderRadius: 14,
           border: '1px solid var(--border-soft)',
           background: 'var(--bg-subtle)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <input
-            type="text"
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
+          <textarea
+            ref={textareaRef}
+            rows={1}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="What will make today a win? (Press Enter)"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submitTask();
+              }
+            }}
+            placeholder="What will make today a win? (Enter to add, Shift+Enter for new line)"
             className="font-hand"
             style={{
               flex: 1,
@@ -203,7 +273,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
               background: 'transparent',
               color: 'var(--text-main)',
               fontSize: 13.5,
+              lineHeight: 1.45,
               padding: '3px 4px',
+              resize: 'none',
+              overflowY: 'auto',
+              minHeight: 26,
+              maxHeight: 120,
             }}
           />
           <button
@@ -220,13 +295,22 @@ export const TodayView: React.FC<TodayViewProps> = ({
               fontWeight: 700,
               fontSize: 12,
               cursor: 'pointer',
+              flexShrink: 0,
             }}
           >
             <Plus size={13} /> Add
           </button>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 6,
+            flexWrap: 'wrap',
+          }}
+        >
           <select
             value={priority}
             onChange={(e) => setPriority(e.target.value as TaskPriority)}
@@ -245,25 +329,73 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <option value="low">Nice</option>
           </select>
 
-          <input
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            title="Optional time"
-            style={{
-              border: '1px solid var(--border-soft)',
-              borderRadius: 8,
-              padding: '2px 7px',
-              fontSize: 11.5,
-              background: 'var(--bg-card)',
-              color: 'var(--text-main)',
-            }}
-          />
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <label
+              title="Pick date"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                border:
+                  taskDate !== today
+                    ? '1px solid rgba(245, 158, 11, 0.5)'
+                    : '1px solid var(--border-soft)',
+                borderRadius: 8,
+                padding: '2px 7px',
+                fontSize: 11.5,
+                background: taskDate !== today ? 'var(--accent-soft)' : 'var(--bg-card)',
+                color: 'var(--text-main)',
+                cursor: 'pointer',
+              }}
+            >
+              <Calendar size={11.5} color={taskDate !== today ? '#f59e0b' : 'var(--text-muted)'} />
+              <input
+                type="date"
+                value={taskDate}
+                onChange={(e) => setTaskDate(e.target.value || today)}
+                style={{
+                  border: 'none',
+                  outline: 'none',
+                  background: 'transparent',
+                  color: 'var(--text-main)',
+                  fontSize: 11.5,
+                  fontFamily: 'inherit',
+                  cursor: 'pointer',
+                  width: 108,
+                }}
+              />
+            </label>
+
+            <ClockTimePicker value={time} onChange={setTime} placeholder="Time" />
+          </div>
         </div>
+
+        {notice && (
+          <div
+            className="font-hand"
+            style={{
+              fontSize: 11.5,
+              fontWeight: 600,
+              color: 'var(--accent)',
+              paddingLeft: 4,
+            }}
+          >
+            ✓ {notice} (view it in Calendar)
+          </div>
+        )}
       </form>
 
       {/* Task List */}
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 7 }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 7,
+        }}
+      >
         {todayTasks.length === 0 ? (
           <div
             className="font-hand"
@@ -280,6 +412,130 @@ export const TodayView: React.FC<TodayViewProps> = ({
           todayTasks.map((task) => {
             const badge = PRIORITY_BADGE[task.priority];
             const isTimerTarget = activeTimerTaskId === task.id;
+            const isEditing = editingId === task.id;
+
+            if (isEditing) {
+              return (
+                <div
+                  key={task.id}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    padding: '9px 12px',
+                    borderRadius: 13,
+                    background: 'var(--bg-card)',
+                    border: '1.5px solid var(--accent)',
+                  }}
+                >
+                  <textarea
+                    rows={2}
+                    autoFocus
+                    value={editTitle}
+                    onChange={(e) => {
+                      const el = e.currentTarget;
+                      el.style.height = 'auto';
+                      el.style.height = `${Math.min(el.scrollHeight, 110)}px`;
+                      setEditTitle(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        saveEdit();
+                      } else if (e.key === 'Escape') {
+                        setEditingId(null);
+                      }
+                    }}
+                    className="font-hand"
+                    style={{
+                      width: '100%',
+                      border: 'none',
+                      outline: 'none',
+                      background: 'transparent',
+                      color: 'var(--text-main)',
+                      fontSize: 13.5,
+                      lineHeight: 1.45,
+                      resize: 'none',
+                    }}
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                      <select
+                        value={editPriority}
+                        onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
+                        style={{
+                          border: '1px solid var(--border-soft)',
+                          borderRadius: 7,
+                          padding: '2px 6px',
+                          fontSize: 11,
+                          background: 'var(--bg-subtle)',
+                          color: 'var(--text-main)',
+                        }}
+                      >
+                        <option value="high">Must Win</option>
+                        <option value="medium">Focus</option>
+                        <option value="low">Nice</option>
+                      </select>
+                      <input
+                        type="date"
+                        value={editDate}
+                        onChange={(e) => setEditDate(e.target.value)}
+                        style={{
+                          border: '1px solid var(--border-soft)',
+                          borderRadius: 7,
+                          padding: '2px 6px',
+                          fontSize: 11,
+                          background: 'var(--bg-subtle)',
+                          color: 'var(--text-main)',
+                        }}
+                      />
+                      <ClockTimePicker value={editTime} onChange={setEditTime} placeholder="Time" />
+                    </div>
+                    <div style={{ display: 'inline-flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        title="Cancel"
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 7,
+                          border: '1px solid var(--border-soft)',
+                          background: 'transparent',
+                          color: 'var(--text-muted)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={saveEdit}
+                        title="Save"
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 7,
+                          border: 'none',
+                          background: 'var(--success)',
+                          color: '#fff',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Check size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <div
                 key={task.id}
@@ -317,13 +573,18 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   {task.completed && <Check size={12} strokeWidth={3} />}
                 </button>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{ flex: 1, minWidth: 0, cursor: 'text' }}
+                  onDoubleClick={() => startEdit(task)}
+                  title="Double-click to edit"
+                >
                   <div
                     className="font-hand"
                     style={{
                       fontSize: 13.8,
                       textDecoration: task.completed ? 'line-through' : 'none',
                       wordBreak: 'break-word',
+                      whiteSpace: 'pre-wrap',
                     }}
                   >
                     {task.title}
@@ -378,6 +639,26 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     {isTimerTarget && timerRunning ? <Pause size={12} /> : <Play size={12} />}
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => startEdit(task)}
+                  title="Edit"
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: 8,
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--text-muted)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Pencil size={12.5} />
+                </button>
 
                 <button
                   type="button"
@@ -473,7 +754,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
               {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
             </div>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#3f3f46' }}>
-              {timerRunning ? 'Focusing • Open Valley' : 'Open Focus Valley'}
+              {timerRunning
+                ? isBreak
+                  ? 'Break • Open Valley'
+                  : 'Focusing • Open Valley'
+                : isBreak
+                  ? `Break ready (${totalFocusMinutes}m focused)`
+                  : totalFocusMinutes > 0
+                    ? `${totalFocusMinutes}m focused • Open Valley`
+                    : 'Open Focus Valley'}
             </div>
           </div>
         </button>

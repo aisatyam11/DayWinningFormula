@@ -2,7 +2,7 @@ import React from 'react';
 import { Flame, Pause, Play, RotateCcw, Zap } from 'lucide-react';
 import valleyBg from '../assets/valley-bg.jpg';
 
-export type FocusPreset = 25 | 50 | 90;
+export type FocusPreset = 25 | 50 | 90 | 120;
 
 interface FocusViewProps {
   presetMinutes: FocusPreset;
@@ -10,6 +10,7 @@ interface FocusViewProps {
   timerRunning: boolean;
   isBreak: boolean;
   sparks: number;
+  totalFocusMinutes: number;
   streak: number;
   activeTaskTitle?: string;
   onSelectPreset: (mins: FocusPreset) => void;
@@ -24,6 +25,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   timerRunning,
   isBreak,
   sparks,
+  totalFocusMinutes,
   streak,
   activeTaskTitle,
   onSelectPreset,
@@ -31,7 +33,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
   onReset,
   onToggleBreak,
 }) => {
-  const breakMinutes = presetMinutes === 25 ? 5 : presetMinutes === 50 ? 10 : 15;
+  const breakMinutes = presetMinutes === 25 ? 5 : presetMinutes === 50 ? 10 : presetMinutes === 90 ? 15 : 20;
   const totalSeconds = (isBreak ? breakMinutes : presetMinutes) * 60;
   const progress = Math.max(0, Math.min(1, timerSeconds / totalSeconds));
 
@@ -121,6 +123,26 @@ export const FocusView: React.FC<FocusViewProps> = ({
           >
             <Zap size={13} color="#eab308" /> {sparks} Sparks
           </div>
+
+          {totalFocusMinutes > 0 && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '5px 9px',
+                borderRadius: 12,
+                background: 'rgba(255, 253, 248, 0.92)',
+                border: '1px solid rgba(24,24,27,0.12)',
+                color: '#2f6b24',
+                fontSize: 12,
+                fontWeight: 700,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+              }}
+            >
+              {totalFocusMinutes}m done
+            </div>
+          )}
         </div>
 
         {/* Duration Presets */}
@@ -135,7 +157,7 @@ export const FocusView: React.FC<FocusViewProps> = ({
             boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
           }}
         >
-          {([25, 50, 90] as const).map((m) => (
+          {([25, 50, 90, 120] as const).map((m) => (
             <button
               key={m}
               type="button"

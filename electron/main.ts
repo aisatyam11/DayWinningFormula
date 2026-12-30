@@ -15,6 +15,19 @@ import type { DatabaseState, NotchStatus } from './types';
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || '';
 
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      positionMainWindow();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
 let mainWindow: BrowserWindow | null = null;
 let notchWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -22,6 +35,7 @@ let store: LocalStore;
 let isQuitting = false;
 let isExpanded = false;
 let lastToggleAt = 0;
+let lastBlurHideAt = 0;
 
 const NOTCH_SIZE = { width: 60, height: 60 };
 const COMPACT_SIZE = { width: 460, height: 540 };
@@ -162,6 +176,7 @@ function createMainWindow(): void {
 
   mainWindow.on('blur', () => {
     if (mainWindow && mainWindow.isVisible() && !isExpanded) {
+      lastBlurHideAt = Date.now();
       mainWindow.hide();
     }
   });
@@ -180,13 +195,20 @@ function createMainWindow(): void {
 
 function toggleMainWindow(): void {
   const now = Date.now();
-  if (now - lastToggleAt < 220) return;
+  if (now - lastToggleAt < 250) return;
   lastToggleAt = now;
 
   if (!mainWindow) {
     createMainWindow();
   }
   if (!mainWindow) return;
+
+  // If the window was just hidden by blur (e.g. user clicked the tray icon or floating pill
+  // while the popup was open), treat this click as "close" rather than immediately reopening.
+  if (!mainWindow.isVisible() && now - lastBlurHideAt < 450) {
+    lastBlurHideAt = 0;
+    return;
+  }
 
   if (mainWindow.isVisible()) {
     mainWindow.hide();
@@ -320,6 +342,9 @@ app.whenReady().then(() => {
   });
 
   store = new LocalStore();
+  if (app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: store.getState().settings.openAtLogin });
+  }
   registerIpc();
   createTray();
   createMainWindow();

@@ -84,3 +84,55 @@ test('Double-click toggle debounce prevents rapid open-then-close', () => {
   toggle(1300);
   assert.equal(visible, false);
 });
+
+test('Blur-before-toggle does not bounce window back open', () => {
+  let visible = true;
+  let lastToggleAt = 0;
+  let lastBlurHideAt = 0;
+
+  const onBlur = (now) => {
+    if (visible) {
+      lastBlurHideAt = now;
+      visible = false;
+    }
+  };
+
+  const toggle = (now) => {
+    if (now - lastToggleAt < 250) return;
+    lastToggleAt = now;
+    if (!visible && now - lastBlurHideAt < 450) {
+      lastBlurHideAt = 0;
+      return;
+    }
+    visible = !visible;
+  };
+
+  // User clicks tray/pill at t=1000 while open -> blur fires first, then click
+  onBlur(1000);
+  toggle(1060);
+  assert.equal(visible, false);
+
+  // User clicks again at t=1500 to open -> opens cleanly
+  toggle(1500);
+  assert.equal(visible, true);
+});
+
+test('12h AM/PM to 24h conversion and task date move', () => {
+  const to24 = (hour12, minute, period) => {
+    let h24 = hour12 % 12;
+    if (period === 'PM') h24 += 12;
+    return `${String(h24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+  };
+
+  assert.equal(to24(12, 0, 'AM'), '00:00');
+  assert.equal(to24(9, 30, 'AM'), '09:30');
+  assert.equal(to24(12, 15, 'PM'), '12:15');
+  assert.equal(to24(10, 45, 'PM'), '22:45');
+
+  const tasks = [
+    { id: 't1', title: 'Night review', date: '2026-12-30', time: '22:00' },
+  ];
+  const moved = tasks.map((t) => (t.id === 't1' ? { ...t, date: '2026-12-31' } : t));
+  assert.equal(moved[0].date, '2026-12-31');
+  assert.equal(moved[0].time, '22:00');
+});

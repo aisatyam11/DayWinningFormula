@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-electron/
+release/
 references/
 *.log
 .DS_Store
