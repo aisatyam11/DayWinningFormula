@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { track } from '@vercel/analytics';
 import {
   Check,
@@ -15,6 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { MacBookDemo } from './MacBookDemo';
 
 interface WebLandingShellProps {
   isDark: boolean;
@@ -36,6 +37,7 @@ const GITHUB_URL = 'https://github.com/aisatyam11/DayWinningFormula';
 const RELEASES_URL = 'https://github.com/aisatyam11/DayWinningFormula/releases';
 
 export const WebLandingShell: React.FC<WebLandingShellProps> = ({ isDark, notch, children }) => {
+  const liveAppRef = useRef<HTMLElement | null>(null);
   const [showDownloadModal, setShowDownloadModal] = useState(false);
   const [showCliModal, setShowCliModal] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
@@ -164,8 +166,19 @@ export const WebLandingShell: React.FC<WebLandingShellProps> = ({ isDark, notch,
           <div className="cloud-notch-slot">{notch}</div>
         </header>
 
+        {/* Cap.so-style MacBook Interactive Guided Demo */}
+        <MacBookDemo
+          onJumpToLiveApp={() =>
+            liveAppRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        />
+
         {/* Levitating Live App Stage */}
-        <section className="cloud-app-frame" aria-label="Interactive DayWinningFormula App">
+        <section
+          ref={liveAppRef}
+          className="cloud-app-frame"
+          aria-label="Interactive DayWinningFormula App"
+        >
           {children}
         </section>
 
