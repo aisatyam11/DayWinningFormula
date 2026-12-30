@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6fa8e6" />
+      <stop offset="38%" stop-color="#a5cdf5" />
+      <stop offset="72%" stop-color="#dcebfa" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+    <linearGradient id="fadeWhite" x1="0" y1="0.55" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+    </linearGradient>
+    <filter id="cloudBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="28" />
+    </filter>
+    <filter id="softBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+  </defs>
+
+  <rect width="1440" height="720" fill="url(#sky)" />
+
+  <!-- Left fluffy cumulus bank -->
+  <g filter="url(#cloudBlur)" fill="#ffffff" opacity="0.88">
+    <ellipse cx="140" cy="240" rx="220" ry="110" />
+    <ellipse cx="320" cy="290" rx="190" ry="95" />
+    <ellipse cx="60" cy="360" rx="240" ry="120" />
+  </g>
+
+  <!-- Right fluffy cumulus bank -->
+  <g filter="url(#cloudBlur)" fill="#ffffff" opacity="0.9">
+    <ellipse cx="1280" cy="210" rx="240" ry="115" />
+    <ellipse cx="1090" cy="270" rx="210" ry="100" />
+    <ellipse cx="1360" cy="340" rx="230" ry="120" />
+  </g>
+
+  <!-- Center wispy clouds -->
+  <g filter="url(#softBlur)" fill="#ffffff" opacity="0.65">
+    <ellipse cx="560" cy="180" rx="180" ry="62" />
+    <ellipse cx="870" cy="150" rx="200" ry="68" />
+    <ellipse cx="720" cy="320" rx="340" ry="85" />
+  </g>
+
+  <!-- Smooth fade to crisp white -->
+  <rect width="1440" height="720" fill="url(#fadeWhite)" />
+</svg>

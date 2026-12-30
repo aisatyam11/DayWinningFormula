@@ -205,9 +205,22 @@ body,
   width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  background: linear-gradient(180deg, #d7ecff 0%, #edf6ff 38%, #f8fbff 75%, #fdfcf9 100%);
+  background: #ffffff;
   color: #18181b;
-  padding: 20px 18px 40px;
+  padding: 20px 18px 48px;
+}
+
+.cloud-sky-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 680px;
+  background-size: cover;
+  background-position: top center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .cloud-stage-dark {
@@ -351,11 +364,94 @@ body,
 
 .cloud-hero {
   text-align: center;
-  max-width: 650px;
+  max-width: 680px;
   display: flex;
   flex-direction: column;
   align-items: center;
   margin-bottom: 14px;
+}
+
+.cloud-mode-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.cloud-mode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  color: #3f3f46;
+  backdrop-filter: blur(8px);
+}
+
+.cloud-mode-chip.is-active {
+  background: rgba(255, 255, 255, 0.94);
+  color: #1d4ed8;
+  border-color: rgba(37, 99, 235, 0.25);
+}
+
+.cloud-hero-title {
+  margin: 0 0 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: #0f172a;
+}
+
+.cloud-stage-dark .cloud-hero-title {
+  color: #f4f4f5;
+}
+
+.cloud-hero-italic {
+  font-style: italic;
+  color: #4f7df3;
+}
+
+.cloud-hero-sub {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #475569;
+  max-width: 540px;
+}
+
+.cloud-stage-dark .cloud-hero-sub {
+  color: #a1a1aa;
+}
+
+.cloud-hero-ctas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.cloud-pill-cta-main {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.14);
+  padding: 9px 18px;
+  font-size: 13px;
+}
+
+.cloud-available-row {
+  font-size: 11.5px;
+  color: #64748b;
+  margin-bottom: 12px;
 }
 
 .cloud-hero-badge {
@@ -366,28 +462,8 @@ body,
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  color: var(--text-muted);
-  margin-bottom: 10px;
-}
-
-.cloud-stage-dark .cloud-hero-badge {
-  background: rgba(32, 32, 39, 0.75);
-  border-color: rgba(255, 255, 255, 0.12);
-}
-
-.cloud-hero-title {
-  margin: 0 0 8px;
-  font-size: clamp(26px, 4vw, 38px);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-
-.cloud-hero-sub {
-  margin: 0 0 14px;
-  font-size: 14px;
-  line-height: 1.5;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
   color: var(--text-muted);
 }
 
@@ -875,4 +951,106 @@ body,
   align-items: center;
   gap: 10px;
   font-size: 12.5px;
+}
+
+.mac-screen-scrim.is-blurred {
+  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.42);
+}
+
+.mac-popover.is-dimmed {
+  opacity: 0.42;
+  filter: blur(1px);
+  transform: scale(0.97);
+}
+
+.mac-start-overlay {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: -110px;
+  margin-bottom: 24px;
+}
+
+.mac-start-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #18181b;
+  font-size: 14.5px;
+  font-weight: 700;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.mac-start-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.42);
+}
+
+.mac-learn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 24, 27, 0.72);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.mac-taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  background: rgba(248, 250, 252, 0.92);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  z-index: 2;
+}
+
+.mac-taskbar-icons {
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mac-win-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+}
+
+.mac-app-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #18181b;
+  border: 2px solid #f59e0b;
+}
+
+.mac-taskbar-clock {
+  font-size: 10px;
+  font-weight: 600;
+  color: #334155;
 }

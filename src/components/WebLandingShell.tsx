@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { track } from '@vercel/analytics';
 import {
+  ArrowRight,
   Check,
   Cloud,
   Copy,
@@ -8,13 +9,15 @@ import {
   ExternalLink,
   Flame,
   Github,
+  Monitor,
   PenTool,
-  Sparkles,
   Terminal,
   Timer,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
+import cloudSky from '../assets/cloud-sky.svg';
 import { MacBookDemo } from './MacBookDemo';
 
 interface WebLandingShellProps {
@@ -34,7 +37,8 @@ interface TeamLeadSubmission {
 
 const LEADS_STORAGE_KEY = 'daywinningformula-team-leads-v1';
 const GITHUB_URL = 'https://github.com/aisatyam11/DayWinningFormula';
-const RELEASES_URL = 'https://github.com/aisatyam11/DayWinningFormula/releases';
+const RELEASES_URL =
+  'https://github.com/aisatyam11/DayWinningFormula/releases/latest';
 
 export const WebLandingShell: React.FC<WebLandingShellProps> = ({ isDark, notch, children }) => {
   const liveAppRef = useRef<HTMLElement | null>(null);
@@ -101,19 +105,22 @@ export const WebLandingShell: React.FC<WebLandingShellProps> = ({ isDark, notch,
 
   return (
     <div className={`cloud-stage ${isDark ? 'cloud-stage-dark theme-dark' : ''}`}>
-      <div className="cloud-puff cloud-puff-1" aria-hidden="true" />
-      <div className="cloud-puff cloud-puff-2" aria-hidden="true" />
-      <div className="cloud-puff cloud-puff-3" aria-hidden="true" />
+      {!isDark && (
+        <div
+          className="cloud-sky-backdrop"
+          style={{ backgroundImage: `url(${cloudSky})` }}
+          aria-hidden="true"
+        />
+      )}
 
       <div className="cloud-container">
         {/* Compact Cap.so-style Pill Navbar */}
         <nav className="cloud-nav">
           <div className="cloud-brand-pill">
             <Cloud size={15} />
-            <span className="font-hand" style={{ fontWeight: 700, fontSize: 14 }}>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>
               DayWinningFormula
             </span>
-            <span className="cloud-tag-pill">Local-First</span>
           </div>
 
           <div className="cloud-nav-actions">
@@ -143,24 +150,62 @@ export const WebLandingShell: React.FC<WebLandingShellProps> = ({ isDark, notch,
               onClick={() => setShowDownloadModal(true)}
             >
               <Download size={14} />
-              <span>Download .exe</span>
+              <span>Download</span>
             </button>
           </div>
         </nav>
 
-        {/* Compact Hero */}
+        {/* Cap.so-style Editorial Hero */}
         <header className="cloud-hero">
-          <div className="cloud-hero-badge">
-            <Sparkles size={13} />
-            <span>Open-Source • Instant Floating Capture • No Sign-Up Required</span>
+          <div className="cloud-mode-strip">
+            <span className="cloud-mode-chip is-active">
+              <Zap size={12} />
+              <span>Instant Mode</span>
+            </span>
+            <span className="cloud-mode-chip">
+              <Timer size={12} />
+              <span>Focus Valley</span>
+            </span>
+            <span className="cloud-mode-chip">
+              <PenTool size={12} />
+              <span>Notes &amp; MCP</span>
+            </span>
           </div>
-          <h1 className="font-hand cloud-hero-title">
-            Your instant daily winning formula.
+
+          <h1 className="cloud-hero-title">
+            The local-first daily formula{' '}
+            <span className="cloud-hero-italic">for quick wins.</span>
           </h1>
           <p className="cloud-hero-sub">
-            Capture needle-mover tasks, run Focus Valley timers, schedule your day, and sketch in
-            Excalidraw—floating right on your screen. Try the live app below or grab the desktop app.
+            Capture tasks, run Focus Valley timers, and sketch in Excalidraw—all from a floating
+            dot on your screen. 100% local-first, and free to start.
           </p>
+
+          <div className="cloud-hero-ctas">
+            <button
+              type="button"
+              className="cloud-pill-btn cloud-pill-cta-main"
+              onClick={() => setShowDownloadModal(true)}
+            >
+              <Monitor size={15} />
+              <span>Download free for Windows</span>
+            </button>
+
+            <button
+              type="button"
+              className="cloud-pill-btn"
+              onClick={() =>
+                liveAppRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              }
+            >
+              <span>See how it works</span>
+              <ArrowRight size={14} />
+            </button>
+          </div>
+
+          <div className="cloud-available-row">
+            <span>Also available on Web, CLI &amp; MCP</span>
+          </div>
 
           {/* Interactive Floating Notch */}
           <div className="cloud-notch-slot">{notch}</div>
